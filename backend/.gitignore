@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.so
+.Python
+env/
+venv/
+.env
+*.db
+*.sqlite3
+data/faiss_index*
+dist/
+build/
+*.egg-info/

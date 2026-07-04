@@ -1,0 +1,15 @@
+﻿JOHN DOE
+Email: john@example.com
+
+SKILLS
+Python, Java, JavaScript, React, Node.js, SQL, Docker, AWS, Machine Learning, Git, HTML, CSS
+
+EDUCATION
+Bachelor of Science in Computer Science, MIT University, 2020-2024
+
+PROJECTS
+AI Chatbot using Python and TensorFlow
+E-commerce Website with React and Node.js
+
+EXPERIENCE
+Software Engineer Intern at Google, Summer 2023

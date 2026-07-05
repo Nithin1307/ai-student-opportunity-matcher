@@ -3,15 +3,13 @@ import { motion } from 'framer-motion';
 import { useDropzone } from 'react-dropzone';
 import { useNavigate } from 'react-router-dom';
 import { 
-  User, Upload, Award, BookOpen, Code, 
-  Briefcase, Heart, MapPin, GraduationCap,
-  Star, TrendingUp, Edit, Save, X, Plus, Trash2,
-  Sparkles
+  Upload, GraduationCap, MapPin, Briefcase,
+  Star, Sparkles, Code, FolderGit2, BookOpen,
+  Award, Heart, TrendingUp
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
-import { StudentProfile, Skill, Education, Project, Certification } from '@/types';
 import { cn } from '@/lib/utils';
 
 const containerVariants = {
@@ -30,7 +28,7 @@ const itemVariants = {
 export default function Profile() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
 
@@ -63,8 +61,6 @@ export default function Profile() {
       formData.append('file', file);
       
       try {
-        console.log('Uploading file:', file.name);
-        
         const { data } = await api.post(
           `/api/profile/upload-resume?user_id=${user?.id}`,
           formData,
@@ -74,8 +70,6 @@ export default function Profile() {
         );
         
         console.log('Backend response:', data);
-        console.log('Skills:', data?.profile?.skills);
-        console.log('Projects:', data?.profile?.projects);
         
         setProfile(data.profile);
         
@@ -83,7 +77,7 @@ export default function Profile() {
         const projectCount = data.profile?.projects?.length || 0;
         
         toast.success(
-          `✅ AI extracted ${skillsCount} skills and ${projectCount} projects!`,
+          `✅ Extracted ${skillsCount} skills and ${projectCount} projects!`,
           { duration: 3000 }
         );
         
@@ -95,26 +89,12 @@ export default function Profile() {
         
       } catch (error: any) {
         console.error('Upload error:', error);
-        console.error('Response:', error.response);
         toast.error(error.response?.data?.detail || 'Failed to upload resume');
       } finally {
         setUploading(false);
       }
     }
   });
-
-  const calculateProfileStrength = (profile: StudentProfile): number => {
-    let strength = 0;
-    if (profile?.skills?.length > 0) strength += 25;
-    if (profile?.education?.length > 0) strength += 20;
-    if (profile?.projects?.length > 0) strength += 20;
-    if (profile?.certifications?.length > 0) strength += 15;
-    if (profile?.interests?.length > 0) strength += 10;
-    if (profile?.aiSummary) strength += 10;
-    return Math.min(strength, 100);
-  };
-
-  const profileStrength = profile ? calculateProfileStrength(profile) : 0;
 
   if (loading) {
     return (
@@ -138,7 +118,7 @@ export default function Profile() {
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">My Profile</h1>
           <p className="text-slate-600 dark:text-slate-400 mt-1">
             {profile?.skills?.length 
-              ? `Your AI-analyzed profile with ${profile.skills.length} skills`
+              ? `AI extracted ${profile.skills.length} skills from your resume`
               : 'Upload your resume to get started'}
           </p>
         </div>
@@ -156,40 +136,42 @@ export default function Profile() {
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Left Column */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Profile Strength */}
+          {/* Skills Summary - REPLACED Profile Strength */}
           <motion.div variants={itemVariants} className="glass-card p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold">Profile Strength</h2>
-              <span className="text-2xl font-bold text-indigo-600">{profileStrength}%</span>
+            <h2 className="text-lg font-semibold mb-4">Skills Summary</h2>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl">
+                <Code className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+                <div className="text-2xl font-bold text-blue-600">{profile?.skills?.length || 0}</div>
+                <div className="text-xs text-slate-500 mt-1">Skills Extracted</div>
+              </div>
+              <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-xl">
+                <FolderGit2 className="w-6 h-6 text-green-600 mx-auto mb-2" />
+                <div className="text-2xl font-bold text-green-600">{profile?.projects?.length || 0}</div>
+                <div className="text-xs text-slate-500 mt-1">Projects Found</div>
+              </div>
+              <div className="text-center p-4 bg-purple-50 dark:bg-purple-900/20 rounded-xl">
+                <GraduationCap className="w-6 h-6 text-purple-600 mx-auto mb-2" />
+                <div className="text-2xl font-bold text-purple-600">{profile?.education?.length || 0}</div>
+                <div className="text-xs text-slate-500 mt-1">Education</div>
+              </div>
             </div>
-            <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-3">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${profileStrength}%` }}
-                transition={{ duration: 1, ease: "easeOut" }}
-                className="bg-gradient-to-r from-indigo-600 to-blue-600 h-3 rounded-full"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4 mt-4">
-              <div className="flex items-center space-x-2">
-                <div className={`w-2 h-2 rounded-full ${profile?.skills?.length ? 'bg-green-500' : 'bg-slate-300'}`} />
-                <span className="text-sm text-slate-600 dark:text-slate-400">
-                  Skills {profile?.skills?.length ? `(${profile.skills.length})` : ''}
-                </span>
+            {/* Additional stats */}
+            <div className="grid grid-cols-3 gap-4 mt-4">
+              <div className="text-center p-3 bg-orange-50 dark:bg-orange-900/20 rounded-xl">
+                <Award className="w-5 h-5 text-orange-600 mx-auto mb-1" />
+                <div className="text-lg font-bold text-orange-600">{profile?.certifications?.length || 0}</div>
+                <div className="text-xs text-slate-500">Certifications</div>
               </div>
-              <div className="flex items-center space-x-2">
-                <div className={`w-2 h-2 rounded-full ${profile?.education?.length ? 'bg-green-500' : 'bg-slate-300'}`} />
-                <span className="text-sm text-slate-600 dark:text-slate-400">Education</span>
+              <div className="text-center p-3 bg-pink-50 dark:bg-pink-900/20 rounded-xl">
+                <Briefcase className="w-5 h-5 text-pink-600 mx-auto mb-1" />
+                <div className="text-lg font-bold text-pink-600">{profile?.experience?.length || 0}</div>
+                <div className="text-xs text-slate-500">Experience</div>
               </div>
-              <div className="flex items-center space-x-2">
-                <div className={`w-2 h-2 rounded-full ${profile?.projects?.length ? 'bg-green-500' : 'bg-slate-300'}`} />
-                <span className="text-sm text-slate-600 dark:text-slate-400">
-                  Projects {profile?.projects?.length ? `(${profile.projects.length})` : ''}
-                </span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <div className={`w-2 h-2 rounded-full ${profile?.certifications?.length ? 'bg-green-500' : 'bg-slate-300'}`} />
-                <span className="text-sm text-slate-600 dark:text-slate-400">Certifications</span>
+              <div className="text-center p-3 bg-teal-50 dark:bg-teal-900/20 rounded-xl">
+                <Heart className="w-5 h-5 text-teal-600 mx-auto mb-1" />
+                <div className="text-lg font-bold text-teal-600">{profile?.interests?.length || 0}</div>
+                <div className="text-xs text-slate-500">Interests</div>
               </div>
             </div>
           </motion.div>
@@ -201,7 +183,7 @@ export default function Profile() {
                 {profile?.skills?.length ? '📄 Update Resume' : '📄 Upload Resume'}
               </h2>
               {profile?.skills?.length > 0 && (
-                <span className="text-sm text-green-600 bg-green-50 px-3 py-1 rounded-full">
+                <span className="text-sm text-green-600 bg-green-50 dark:bg-green-900/20 px-3 py-1 rounded-full">
                   ✅ Resume uploaded
                 </span>
               )}
@@ -257,13 +239,11 @@ export default function Profile() {
             </motion.div>
           )}
 
-          {/* Skills */}
+          {/* Skills List */}
           <motion.div variants={itemVariants} className="glass-card p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold">
-                Skills ({profile?.skills?.length || 0})
-              </h2>
-            </div>
+            <h2 className="text-lg font-semibold mb-4">
+              Skills ({profile?.skills?.length || 0})
+            </h2>
             {profile?.skills?.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {profile.skills.map((skill: any, index: number) => (
@@ -271,8 +251,10 @@ export default function Profile() {
                     key={index}
                     className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 rounded-lg text-sm font-medium"
                   >
-                    {skill.name}
-                    <span className="ml-2 text-xs text-indigo-400 capitalize">• {skill.level || 'intermediate'}</span>
+                    {skill.name || skill}
+                    <span className="ml-2 text-xs text-indigo-400 capitalize">
+                      • {skill.level || 'intermediate'}
+                    </span>
                   </span>
                 ))}
               </div>
@@ -284,12 +266,20 @@ export default function Profile() {
           {/* Projects */}
           {profile?.projects?.length > 0 && (
             <motion.div variants={itemVariants} className="glass-card p-6">
-              <h2 className="text-lg font-semibold mb-4">Projects ({profile.projects.length})</h2>
+              <h2 className="text-lg font-semibold mb-4">
+                Projects ({profile.projects.length})
+              </h2>
               <div className="space-y-3">
                 {profile.projects.map((project: any, index: number) => (
                   <div key={index} className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                    <h4 className="font-medium text-slate-900 dark:text-white">{project.title}</h4>
-                    <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{project.description}</p>
+                    <h4 className="font-medium text-slate-900 dark:text-white">
+                      {project.title || project.name || 'Project'}
+                    </h4>
+                    {project.description && (
+                      <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                        {project.description}
+                      </p>
+                    )}
                     {project.technologies?.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-2">
                         {project.technologies.map((tech: string, i: number) => (
@@ -308,7 +298,7 @@ export default function Profile() {
 
         {/* Right Column */}
         <div className="space-y-6">
-          {/* Quick Info */}
+          {/* User Info Card */}
           <motion.div variants={itemVariants} className="glass-card p-6">
             <div className="text-center">
               <img
@@ -348,7 +338,9 @@ export default function Profile() {
               profile.education.map((edu: any, index: number) => (
                 <div key={index} className="mb-4 last:mb-0 pb-4 last:pb-0 border-b border-slate-100 dark:border-slate-700 last:border-0">
                   <h4 className="font-medium text-slate-900 dark:text-white">{edu.institution}</h4>
-                  <p className="text-sm text-slate-600 dark:text-slate-400">{edu.degree} in {edu.field}</p>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">
+                    {edu.degree} {edu.field ? `in ${edu.field}` : ''}
+                  </p>
                   <p className="text-xs text-slate-500">{edu.startYear} - {edu.endYear || 'Present'}</p>
                 </div>
               ))
@@ -358,27 +350,24 @@ export default function Profile() {
           </motion.div>
 
           {/* Experience */}
-          {profile?.experience && profile.experience.length > 0 && (
-  <motion.div variants={itemVariants} className="glass-card p-6">
-    <h2 className="text-lg font-semibold mb-4">Experience</h2>
-    {profile.experience.map((exp: any, index: number) => (
-      <div key={index} className="mb-4 last:mb-0 pb-4 last:pb-0 border-b border-slate-100 dark:border-slate-700 last:border-0">
-        <h4 className="font-medium text-slate-900 dark:text-white">
-          {exp.role || exp.title || exp.position || 'Role'}
-        </h4>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          {exp.company || exp.organization || 'Company'}
-        </p>
-        <p className="text-xs text-slate-500">
-          {exp.duration || exp.period || `${exp.startDate || ''} - ${exp.endDate || 'Present'}`}
-        </p>
-        {exp.description && (
-          <p className="text-xs text-slate-500 mt-1">{exp.description}</p>
-        )}
-      </div>
-    ))}
-  </motion.div>
-)}
+          {profile?.experience?.length > 0 && (
+            <motion.div variants={itemVariants} className="glass-card p-6">
+              <h2 className="text-lg font-semibold mb-4">Experience</h2>
+              {profile.experience.map((exp: any, index: number) => (
+                <div key={index} className="mb-4 last:mb-0 pb-4 last:pb-0 border-b border-slate-100 dark:border-slate-700 last:border-0">
+                  <h4 className="font-medium text-slate-900 dark:text-white">
+                    {exp.role || exp.title || 'Role'}
+                  </h4>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">
+                    {exp.company || exp.organization || 'Company'}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {exp.duration || ''}
+                  </p>
+                </div>
+              ))}
+            </motion.div>
+          )}
 
           {/* Certifications */}
           {profile?.certifications?.length > 0 && (
@@ -386,10 +375,28 @@ export default function Profile() {
               <h2 className="text-lg font-semibold mb-4">Certifications</h2>
               {profile.certifications.map((cert: any, index: number) => (
                 <div key={index} className="mb-3 last:mb-0">
-                  <h4 className="font-medium text-sm text-slate-900 dark:text-white">{cert.name}</h4>
-                  <p className="text-xs text-slate-500">{cert.issuer} • {cert.date}</p>
+                  <h4 className="font-medium text-sm text-slate-900 dark:text-white">
+                    {cert.name || cert.title || 'Certification'}
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    {cert.issuer} {cert.date ? `• ${cert.date}` : ''}
+                  </p>
                 </div>
               ))}
+            </motion.div>
+          )}
+
+          {/* Interests */}
+          {profile?.interests?.length > 0 && (
+            <motion.div variants={itemVariants} className="glass-card p-6">
+              <h2 className="text-lg font-semibold mb-4">Interests</h2>
+              <div className="flex flex-wrap gap-2">
+                {profile.interests.map((interest: string, index: number) => (
+                  <span key={index} className="px-3 py-1.5 bg-pink-50 dark:bg-pink-900/20 text-pink-700 dark:text-pink-400 rounded-lg text-sm">
+                    {interest}
+                  </span>
+                ))}
+              </div>
             </motion.div>
           )}
         </div>

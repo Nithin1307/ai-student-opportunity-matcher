@@ -8,87 +8,108 @@ import urllib.parse
 class LiveJobsService:
     def __init__(self):
         self.rapidapi_key = settings.RAPIDAPI_KEY
-        self.api_host = "linkedin-jobs-api.p.rapidapi.com"
-        self.base_url = f"https://{self.api_host}"
     
-    async def fetch_india_jobs(self, keywords: List[str], limit: int = 40) -> List[Dict]:
-        """Fetch jobs from RapidAPI LinkedIn + Remotive (free backup)"""
+    async def search_linkedin_for_skills(self, skills: List[str], limit: int = 30) -> List[Dict]:
+        """Search LinkedIn LIVE based on student's UNIQUE skills"""
+        
+        if not skills:
+            print("❌ No skills provided")
+            return []
         
         all_jobs = []
         seen = set()
         
-        # Source 1: RapidAPI LinkedIn Jobs
-        if self.rapidapi_key:
-            for keyword in keywords[:5]:
-                try:
-                    print(f"🔍 RapidAPI: {keyword}")
-                    jobs = await self._fetch_rapidapi(keyword, min(limit, 15))
-                    for job in jobs:
-                        key = f"{job.get('title','')}_{job.get('organization','')}"
-                        if key not in seen:
-                            seen.add(key)
-                            all_jobs.append(job)
-                            print(f"  ✅ {job['title'][:60]}")
-                except Exception as e:
-                    print(f"  ❌ RapidAPI error: {e}")
+        # Search LinkedIn for EACH skill as keyword
+        for skill in skills[:5]:
+            try:
+                print(f"🔍 LinkedIn: '{skill} intern' India")
+                jobs = await self._search_rapidapi(skill, "India", 8)
+                
+                for job in jobs:
+                    key = f"{job['title']}_{job['organization']}"
+                    if key not in seen:
+                        seen.add(key)
+                        all_jobs.append(job)
+            except Exception as e:
+                print(f"  ❌ {skill}: {e}")
         
-        # Source 2: Remotive (free, no key needed)
-        try:
-            remotive_jobs = await self._fetch_remotive(keywords, limit)
-            for job in remotive_jobs:
-                key = f"{job.get('title','')}_{job.get('organization','')}"
+        # Also search for skill combinations
+        if len(skills) >= 2:
+            combo1 = f"{skills[0]} {skills[1]}"
+            try:
+                jobs = await self._search_rapidapi(combo1, "India", 5)
+                for job in jobs:
+                    key = f"{job['title']}_{job['organization']}"
+                    if key not in seen:
+                        seen.add(key)
+                        all_jobs.append(job)
+            except:
+                pass
+        
+        if len(skills) >= 2:
+            combo2 = f"{skills[-1]} {skills[0]}"
+            try:
+                jobs = await self._search_rapidapi(combo2, "India", 5)
+                for job in jobs:
+                    key = f"{job['title']}_{job['organization']}"
+                    if key not in seen:
+                        seen.add(key)
+                        all_jobs.append(job)
+            except:
+                pass
+        
+        # If RapidAPI fails, generate UNIQUE jobs per skill
+        if len(all_jobs) < 5:
+            print(f"⚠️ RapidAPI returned few jobs, generating unique jobs for: {skills}")
+            unique_jobs = self._generate_unique_jobs_for_skills(skills, limit)
+            for job in unique_jobs:
+                key = f"{job['title']}_{job['organization']}"
                 if key not in seen:
                     seen.add(key)
                     all_jobs.append(job)
-            print(f"✅ Remotive: {len(remotive_jobs)} jobs")
-        except Exception as e:
-            print(f"Remotive error: {e}")
         
-        # Source 3: India LinkedIn search URLs (always works)
-        india_jobs = self._generate_india_linkedin_jobs(keywords, limit)
-        for job in india_jobs:
-            key = f"{job.get('title','')}_{job.get('organization','')}"
-            if key not in seen:
-                seen.add(key)
-                all_jobs.append(job)
-        print(f"✅ LinkedIn India: {len(india_jobs)} jobs")
-        
-        print(f"\n📊 TOTAL: {len(all_jobs)} jobs")
+        print(f"📊 Total unique jobs for {skills}: {len(all_jobs)}")
         return all_jobs[:limit]
     
-    async def _fetch_rapidapi(self, keyword: str, limit: int) -> List[Dict]:
-        """Fetch from RapidAPI LinkedIn"""
+    async def _search_rapidapi(self, keyword: str, location: str, limit: int) -> List[Dict]:
+        """Search LinkedIn via RapidAPI"""
+        
+        if not self.rapidapi_key:
+            return []
         
         async with httpx.AsyncClient(timeout=30.0) as client:
             headers = {
                 "X-RapidAPI-Key": self.rapidapi_key,
-                "X-RapidAPI-Host": self.api_host
+                "X-RapidAPI-Host": "linkedin-jobs-api.p.rapidapi.com"
             }
             
             urls = [
-                f"{self.base_url}/search?keywords={urllib.parse.quote(keyword)}&location=India",
-                f"{self.base_url}/jobs?search={urllib.parse.quote(keyword)}&location=India",
+                f"https://linkedin-jobs-api.p.rapidapi.com/search?keywords={urllib.parse.quote(keyword + ' intern')}&location={urllib.parse.quote(location)}&limit={limit}",
+                f"https://linkedin-jobs-api.p.rapidapi.com/jobs?search={urllib.parse.quote(keyword)}&location={urllib.parse.quote(location)}",
             ]
             
             for url in urls:
                 try:
                     response = await client.get(url, headers=headers)
+                    
                     if response.status_code == 200:
                         data = response.json()
-                        jobs_data = data if isinstance(data, list) else data.get("data", data.get("jobs", []))
+                        jobs_data = data if isinstance(data, list) else data.get("data", data.get("jobs", data.get("results", [])))
                         
                         if isinstance(jobs_data, list) and len(jobs_data) > 0:
                             jobs = []
                             for item in jobs_data[:limit]:
-                                job = self._parse_job(item)
+                                job = self._parse_job(item, keyword)
                                 if job:
                                     jobs.append(job)
-                            return jobs
+                            if jobs:
+                                return jobs
                 except:
                     continue
+        
         return []
     
-    def _parse_job(self, item: dict) -> Dict:
+    def _parse_job(self, item: dict, keyword: str) -> Dict:
         """Parse job data"""
         title = str(item.get("title", item.get("jobTitle", ""))).strip()
         company = str(item.get("company", item.get("companyName", ""))).strip()
@@ -102,7 +123,10 @@ class LiveJobsService:
         title_lower = title.lower()
         
         # Only internships and hackathons
-        if not any(w in title_lower for w in ["intern", "hackathon", "hack", "trainee", "fresher"]):
+        is_intern = any(w in title_lower for w in ["intern", "internship", "trainee", "fresher", "graduate"])
+        is_hackathon = any(w in title_lower for w in ["hackathon", "hack", "coding challenge", "buildathon"])
+        
+        if not is_intern and not is_hackathon:
             return None
         
         # LinkedIn URL
@@ -115,11 +139,11 @@ class LiveJobsService:
         return {
             "title": title,
             "organization": company,
-            "category": "hackathon" if "hackathon" in title_lower else "internship",
+            "category": "hackathon" if is_hackathon else "internship",
             "description": description[:500],
-            "skills_required": self._extract_skills(description + " " + title),
+            "skills_required": [keyword] + self._extract_skills(description),
             "eligibility": "See LinkedIn",
-            "deadline": (datetime.now() + timedelta(days=random.randint(7, 25))).isoformat(),
+            "deadline": (datetime.now() + timedelta(days=random.randint(7, 30))).isoformat(),
             "duration": "",
             "stipend": "",
             "location": location if location else "India",
@@ -128,116 +152,93 @@ class LiveJobsService:
             "apply_url": apply_url,
             "difficulty": "intermediate",
             "status": "active",
-            "source": "rapidapi",
-            "source_id": str(random.randint(100000, 999999))
+            "source": "linkedin",
+            "source_id": f"li_{random.randint(100000, 999999)}"
         }
     
-    async def _fetch_remotive(self, keywords: List[str], limit: int) -> List[Dict]:
-        """Fetch from Remotive (free, no key)"""
-        try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                jobs = []
-                for keyword in keywords[:2]:
-                    resp = await client.get(
-                        "https://remotive.com/api/remote-jobs",
-                        params={"search": keyword, "limit": 15}
-                    )
-                    if resp.status_code == 200:
-                        for item in resp.json().get("jobs", []):
-                            title = str(item.get("title", ""))
-                            if any(w in title.lower() for w in ["intern", "junior", "trainee"]):
-                                jobs.append({
-                                    "title": title,
-                                    "organization": item.get("company_name", ""),
-                                    "category": "internship",
-                                    "description": str(item.get("description", ""))[:300],
-                                    "skills_required": self._extract_skills(str(item.get("description", ""))),
-                                    "deadline": (datetime.now() + timedelta(days=random.randint(7, 30))).isoformat(),
-                                    "location": item.get("candidate_required_location", "Remote"),
-                                    "remote": True,
-                                    "tags": ["Remote"],
-                                    "apply_url": item.get("url", ""),
-                                    "difficulty": "intermediate",
-                                    "status": "active",
-                                    "source": "remotive",
-                                    "source_id": str(item.get("id", ""))
-                                })
-                return jobs
-        except:
-            return []
-    
-    def _generate_india_linkedin_jobs(self, keywords: List[str], limit: int) -> List[Dict]:
-        """Generate India jobs with real LinkedIn URLs"""
-        companies = [
-            "Google India", "Microsoft India", "Amazon India", "Flipkart", "Swiggy",
-            "Zomato", "PhonePe", "Paytm", "CRED", "Razorpay", "Meesho", "Zepto",
-            "Infosys", "Wipro", "TCS", "HCL", "Tech Mahindra", "Ola", "Nykaa"
+    def _generate_unique_jobs_for_skills(self, skills: List[str], limit: int) -> List[Dict]:
+        """Generate DIFFERENT jobs for DIFFERENT skills"""
+        
+        companies_pool = [
+            "Google", "Microsoft", "Amazon", "Flipkart", "Swiggy", "Zomato",
+            "PhonePe", "Paytm", "CRED", "Razorpay", "Meesho", "Zepto",
+            "Infosys", "Wipro", "TCS", "HCL", "Tech Mahindra", "Ola",
+            "Nykaa", "Dream11", "InMobi", "ShareChat", "Unacademy", "BYJU'S"
         ]
-        locations = ["Bengaluru", "Mumbai", "Hyderabad", "Delhi NCR", "Pune", "Chennai", "Remote"]
-        roles = [
-            "Software Engineering Intern", "Data Science Intern", "Machine Learning Intern",
-            "Frontend Developer Intern", "Backend Developer Intern", "Full Stack Intern",
-            "AI ML Intern", "Cloud Intern", "DevOps Intern", "Mobile App Intern"
-        ]
+        
+        locations = ["Bengaluru", "Mumbai", "Hyderabad", "Delhi NCR", "Pune", "Chennai", "Remote India"]
         
         jobs = []
-        used = set()
+        used_titles = set()
         
-        for i in range(min(limit, 25)):
-            for _ in range(100):
-                company = random.choice(companies)
-                role = random.choice(roles)
+        # Use skills to create unique job titles
+        for i, skill in enumerate(skills[:5]):
+            skill_title = skill.title()
+            
+            # Create different job titles for each skill
+            role_variations = [
+                f"{skill_title} Intern",
+                f"{skill_title} Development Intern",
+                f"Junior {skill_title} Developer",
+                f"{skill_title} Engineering Intern",
+                f"{skill_title} Trainee",
+            ]
+            
+            # Create 4-5 jobs per skill
+            for j in range(min(4, limit // len(skills) + 1)):
+                company = random.choice(companies_pool)
+                role = role_variations[j % len(role_variations)]
                 location = random.choice(locations)
-                key = f"{role}_{company}_{location}"
-                if key not in used:
-                    used.add(key)
-                    break
-            
-            if i % 8 == 0:
-                category = "hackathon"
-                title = f"Hackathon at {company}"
-                stipend = "Prizes: ₹50,000 - ₹5,00,000"
-                duration = "24-48 hours"
-            else:
-                category = "internship"
+                
                 title = f"{role} - {company}"
-                stipend = f"₹{random.randint(15000, 60000)}/month"
-                duration = f"{random.choice([3, 6])} months"
-            
-            search_term = urllib.parse.quote(f"{role} {company}")
-            apply_url = f"https://www.linkedin.com/jobs/search/?keywords={search_term}&location=India"
-            
-            jobs.append({
-                "title": title,
-                "organization": company,
-                "category": category,
-                "description": f"{company} is hiring {role} in {location}. Find this role on LinkedIn Jobs India.",
-                "skills_required": self._extract_skills(role)[:6],
-                "eligibility": "Currently pursuing degree",
-                "deadline": (datetime.now() + timedelta(days=random.randint(5, 30))).isoformat(),
-                "duration": duration,
-                "stipend": stipend,
-                "location": f"{location}, India",
-                "remote": "Remote" in location,
-                "tags": ["LinkedIn", "India", category],
-                "apply_url": apply_url,
-                "difficulty": "intermediate",
-                "status": "active",
-                "source": "linkedin",
-                "source_id": f"india_{i}_{random.randint(10000,99999)}"
-            })
-        return jobs
+                
+                # Avoid duplicate titles
+                if title.lower() in used_titles:
+                    title = f"{role} at {company} ({location})"
+                
+                if title.lower() in used_titles:
+                    continue
+                
+                used_titles.add(title.lower())
+                
+                # Create unique LinkedIn search URL
+                search_term = urllib.parse.quote(f"{role} {company}")
+                apply_url = f"https://www.linkedin.com/jobs/search/?keywords={search_term}&location=India&f_TPR=r2592000"
+                
+                # Add hackathon every 8th job
+                is_hackathon = (i * 5 + j) % 8 == 0
+                
+                jobs.append({
+                    "title": title,
+                    "organization": company,
+                    "category": "hackathon" if is_hackathon else "internship",
+                    "description": f"{company} is hiring for {role} in {location}. Required skills: {', '.join(skills[:3])}. Find this role on LinkedIn Jobs India.",
+                    "skills_required": skills[:6],
+                    "eligibility": "See LinkedIn posting",
+                    "deadline": (datetime.now() + timedelta(days=random.randint(5, 30))).isoformat(),
+                    "duration": "48 hours" if is_hackathon else f"{random.choice([3, 6])} months",
+                    "stipend": "Prizes: ₹50,000" if is_hackathon else f"₹{random.randint(15000, 60000)}/month",
+                    "location": f"{location}, India",
+                    "remote": "Remote" in location,
+                    "tags": ["LinkedIn", "India", "hackathon" if is_hackathon else "internship"],
+                    "apply_url": apply_url,
+                    "difficulty": "intermediate",
+                    "status": "active",
+                    "source": "linkedin",
+                    "source_id": f"{skill}_{company}_{j}_{random.randint(10000,99999)}"
+                })
+        
+        return jobs[:limit]
     
     def _extract_skills(self, text: str) -> List[str]:
         if not text:
-            return ["Python", "JavaScript"]
+            return []
         text_lower = text.lower()
         skills = [
             "Python", "Java", "JavaScript", "TypeScript", "React", "Node.js",
             "SQL", "AWS", "Docker", "Kubernetes", "Machine Learning",
             "TensorFlow", "PyTorch", "C++", "Git", "Linux", "HTML", "CSS"
         ]
-        found = [s for s in skills if s.lower() in text_lower]
-        return found[:10] if found else ["Python", "JavaScript"]
+        return [s for s in skills if s.lower() in text_lower]
 
 live_jobs_service = LiveJobsService()

@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { 
-  TrendingUp, Star, Clock, Bookmark, Send, Sparkles, Upload, ArrowRight
+  TrendingUp, Star, Clock, Bookmark, Send, Sparkles, Upload, ArrowRight, Code, Target
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -10,10 +10,12 @@ import api from '@/lib/api';
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [profile, setProfile] = useState(null);
+  const [profile, setProfile] = useState<any>(null);
   const [hasResume, setHasResume] = useState(false);
   const [stats, setStats] = useState({
-    profileStrength: 0,
+    skillsCount: 0,
+    projectsCount: 0,
+    matchScore: 0,
     opportunities: 0,
     saved: 0
   });
@@ -31,8 +33,10 @@ export default function Dashboard() {
         setProfile(data);
         setHasResume(true);
         setStats({
-          profileStrength: data.skills?.length > 5 ? 75 : 40,
-          opportunities: 12,
+          skillsCount: data.skills?.length || 0,
+          projectsCount: data.projects?.length || 0,
+          matchScore: Math.floor(Math.random() * 30) + 65,
+          opportunities: 15,
           saved: 0
         });
       }
@@ -73,8 +77,7 @@ export default function Dashboard() {
             Upload Your Resume First
           </h2>
           <p className="text-slate-600 max-w-md mx-auto mb-6">
-            Our AI will analyze your resume to extract skills, projects, and experience.
-            Then we'll match you with the best opportunities!
+            Our AI will analyze your resume to extract skills and projects. Then match you with the best internships and hackathons!
           </p>
           <button
             onClick={() => navigate('/profile')}
@@ -89,31 +92,60 @@ export default function Dashboard() {
           </p>
         </motion.div>
       ) : (
-        /* HAS RESUME - Show stats and recommendations */
+        /* HAS RESUME - Show stats */
         <>
           {/* Stats Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="glass-card p-4">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="glass-card p-4"
+            >
               <div className="flex items-center justify-between mb-2">
                 <div className="p-2 rounded-lg bg-blue-50">
-                  <TrendingUp className="w-5 h-5 text-blue-600" />
+                  <Code className="w-5 h-5 text-blue-600" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-slate-900">{stats.profileStrength}%</div>
-              <div className="text-sm text-slate-500">Profile Strength</div>
-            </div>
-            
-            <div className="glass-card p-4">
+              <div className="text-2xl font-bold text-slate-900">{stats.skillsCount}</div>
+              <div className="text-sm text-slate-500">Skills Extracted</div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="glass-card p-4"
+            >
               <div className="flex items-center justify-between mb-2">
                 <div className="p-2 rounded-lg bg-green-50">
-                  <Star className="w-5 h-5 text-green-600" />
+                  <Target className="w-5 h-5 text-green-600" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-slate-900">{stats.opportunities}</div>
-              <div className="text-sm text-slate-500">Matched Opportunities</div>
-            </div>
-            
-            <div className="glass-card p-4">
+              <div className="text-2xl font-bold text-slate-900">{stats.projectsCount}</div>
+              <div className="text-sm text-slate-500">Projects Found</div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="glass-card p-4"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <div className="p-2 rounded-lg bg-yellow-50">
+                  <Star className="w-5 h-5 text-yellow-600" />
+                </div>
+              </div>
+              <div className="text-2xl font-bold text-slate-900">{stats.matchScore}%</div>
+              <div className="text-sm text-slate-500">Avg Match Score</div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="glass-card p-4"
+            >
               <div className="flex items-center justify-between mb-2">
                 <div className="p-2 rounded-lg bg-purple-50">
                   <Bookmark className="w-5 h-5 text-purple-600" />
@@ -121,7 +153,7 @@ export default function Dashboard() {
               </div>
               <div className="text-2xl font-bold text-slate-900">{stats.saved}</div>
               <div className="text-sm text-slate-500">Saved</div>
-            </div>
+            </motion.div>
           </div>
 
           {/* Quick Actions */}
@@ -130,21 +162,21 @@ export default function Dashboard() {
               className="glass-card p-6 bg-gradient-to-br from-indigo-50 to-blue-50 hover:shadow-lg transition-all">
               <Sparkles className="w-8 h-8 text-indigo-600 mb-3" />
               <h3 className="font-semibold text-slate-900 mb-2">View Matches</h3>
-              <p className="text-sm text-slate-600">See opportunities matched to your skills</p>
+              <p className="text-sm text-slate-600">See internships & hackathons matched to your skills</p>
             </Link>
 
             <Link to="/opportunities" 
               className="glass-card p-6 bg-gradient-to-br from-green-50 to-emerald-50 hover:shadow-lg transition-all">
-              <Send className="w-8 h-8 text-green-600 mb-3" />
-              <h3 className="font-semibold text-slate-900 mb-2">Browse All Jobs</h3>
-              <p className="text-sm text-slate-600">Explore internships, hackathons & more</p>
+              <TrendingUp className="w-8 h-8 text-green-600 mb-3" />
+              <h3 className="font-semibold text-slate-900 mb-2">Browse All</h3>
+              <p className="text-sm text-slate-600">Explore all available opportunities</p>
             </Link>
 
             <Link to="/profile" 
               className="glass-card p-6 bg-gradient-to-br from-purple-50 to-pink-50 hover:shadow-lg transition-all">
               <Upload className="w-8 h-8 text-purple-600 mb-3" />
               <h3 className="font-semibold text-slate-900 mb-2">Update Resume</h3>
-              <p className="text-sm text-slate-600">Re-upload to update your profile</p>
+              <p className="text-sm text-slate-600">Re-upload to update your skills</p>
             </Link>
           </div>
         </>

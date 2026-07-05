@@ -1,4 +1,26 @@
-node_modules/
+# Python
 __pycache__/
-.env
+*.py[cod]
+venv/
+env/
 *.db
+*.sqlite3
+backend/data/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
